@@ -31,4 +31,9 @@ interface MarketDataProvider {
      * Refreshes all supported assets.
      */
     suspend fun refreshAllAssets(assets: List<CryptoAsset>)
+
+    /**
+     * Observes real observed price history per asset symbol.
+     */
+    fun observePriceHistory(): Flow<Map<String, List<Double>>> = kotlinx.coroutines.flow.flowOf(emptyMap())
 }

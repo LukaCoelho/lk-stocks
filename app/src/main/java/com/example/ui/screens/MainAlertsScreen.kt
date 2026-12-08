@@ -68,6 +68,7 @@ import com.example.model.AssetCategory
 import com.example.model.CryptoAsset
 import com.example.model.PriceAlert
 import com.example.ui.components.AddMarketAssetDialog
+import com.example.ui.components.AssetDetailDialog
 import com.example.ui.components.ConnectionStatusBadge
 import com.example.ui.components.DeleteAssetConfirmDialog
 import com.example.ui.components.EditAlertDialog
@@ -106,6 +107,7 @@ fun MainAlertsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var showAddAssetDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
+    var detailAssetSymbol by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(uiState.userMessage) {
         uiState.userMessage?.let { message ->
@@ -148,6 +150,30 @@ fun MainAlertsScreen(
     // Update Dialog
     if (showUpdateDialog) {
         UpdateDialog(onDismiss = { showUpdateDialog = false })
+    }
+
+    // Asset Detail Dialog
+    val detailAsset = detailAssetSymbol?.let { symbol ->
+        uiState.supportedAssets.firstOrNull { it.symbol.equals(symbol, ignoreCase = true) }
+    }
+    if (detailAsset != null) {
+        val detailQuote = uiState.getQuoteForAsset(detailAsset.symbol)
+            ?: if (detailAsset.symbol == uiState.selectedAsset.symbol) uiState.quote else null
+        val detailHistory = uiState.getPriceHistoryForAsset(detailAsset.symbol)
+        val detailAlerts = uiState.alerts.filter {
+            it.asset.equals(detailAsset.symbol, ignoreCase = true)
+        }
+        AssetDetailDialog(
+            asset = detailAsset,
+            currentQuote = detailQuote,
+            priceHistory = detailHistory,
+            assetAlerts = detailAlerts,
+            onDismiss = { detailAssetSymbol = null },
+            onConfirmRemoveAsset = { assetToRemove ->
+                detailAssetSymbol = null
+                onConfirmDeleteAsset(assetToRemove)
+            }
+        )
     }
 
     Scaffold(
@@ -262,7 +288,10 @@ fun MainAlertsScreen(
                 StocksTabContent(
                     uiState = uiState,
                     paddingValues = innerPadding,
-                    onSelectAsset = onSelectAsset,
+                    onSelectAsset = { asset ->
+                        onSelectAsset(asset)
+                        detailAssetSymbol = asset.symbol
+                    },
                     onToggleDeleteMode = onToggleDeleteMode,
                     onOpenAddDialog = { showAddAssetDialog = true },
                     onPromptDeleteAsset = onPromptDeleteAsset
@@ -272,7 +301,10 @@ fun MainAlertsScreen(
                 CryptoTabContent(
                     uiState = uiState,
                     paddingValues = innerPadding,
-                    onSelectAsset = onSelectAsset,
+                    onSelectAsset = { asset ->
+                        onSelectAsset(asset)
+                        detailAssetSymbol = asset.symbol
+                    },
                     onToggleDeleteMode = onToggleDeleteMode,
                     onOpenAddDialog = { showAddAssetDialog = true },
                     onPromptDeleteAsset = onPromptDeleteAsset

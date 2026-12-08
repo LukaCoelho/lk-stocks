@@ -21,12 +21,18 @@ class BinancePriceRepository(
     private val _assetsList = MutableStateFlow<List<CryptoAsset>>(LocalPersistence.loadAssets() ?: CryptoAsset.DEFAULT_ASSETS.map { it.sanitized() })
 
     init {
-        val preconfiguredSymbols = listOf(
-            "DELL", "ARKK", "GOOGL", "VOO", "INTR", "META", "AAPL", "DIS", "PLTM"
-        )
-        preconfiguredSymbols.forEach { symbol ->
-            if (_assetsList.value.none { it.symbol.equals(symbol, ignoreCase = true) }) {
-                addCustomAsset(CryptoAsset.findBySymbol(symbol, _assetsList.value))
+        if (!LocalPersistence.hasSeededV12Assets()) {
+            val preconfiguredSymbols = listOf(
+                "DELL", "ARKK", "GOOGL", "VOO", "INTR", "META", "AAPL", "DIS", "PLTM"
+            )
+            preconfiguredSymbols.forEach { symbol ->
+                if (_assetsList.value.none { it.symbol.equals(symbol, ignoreCase = true) }) {
+                    addCustomAsset(CryptoAsset.findBySymbol(symbol, _assetsList.value))
+                }
+            }
+            if (LocalPersistence.isInitialized()) {
+                LocalPersistence.saveAssets(_assetsList.value)
+                LocalPersistence.markV12AssetsSeeded()
             }
         }
     }
@@ -85,5 +91,9 @@ class BinancePriceRepository(
         val sanitized = assets.map { it.sanitized() }
         _assetsList.value = sanitized
         LocalPersistence.saveAssets(sanitized)
+    }
+
+    override fun observePriceHistory(): Flow<Map<String, List<Double>>> {
+        return marketDataProvider.observePriceHistory()
     }
 }

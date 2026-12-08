@@ -40,6 +40,8 @@ object LocalPersistence {
     private const val PREFS_NAME = "lk_stocks_local_persistence"
     private const val KEY_ALERTS = "saved_price_alerts_json"
     private const val KEY_ASSETS = "saved_watchlist_json"
+    private const val KEY_V12_ALERTS_SEEDED = "v1_2_preconfigured_alerts_seeded"
+    private const val KEY_V12_ASSETS_SEEDED = "v1_2_preconfigured_assets_seeded"
     private const val BACKUP_FILE_NAME = "lk_stocks_backup.json"
 
     data class LocalBackupData(
@@ -77,6 +79,22 @@ object LocalPersistence {
         }
         prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         appFilesDir = newFilesDir
+    }
+
+    fun isInitialized(): Boolean = prefs != null
+
+    fun hasSeededV12Alerts(): Boolean =
+        prefs?.getBoolean(KEY_V12_ALERTS_SEEDED, false) ?: false
+
+    fun markV12AlertsSeeded() {
+        prefs?.edit()?.putBoolean(KEY_V12_ALERTS_SEEDED, true)?.apply()
+    }
+
+    fun hasSeededV12Assets(): Boolean =
+        prefs?.getBoolean(KEY_V12_ASSETS_SEEDED, false) ?: false
+
+    fun markV12AssetsSeeded() {
+        prefs?.edit()?.putBoolean(KEY_V12_ASSETS_SEEDED, true)?.apply()
     }
 
     fun loadAlerts(): List<PriceAlert>? {

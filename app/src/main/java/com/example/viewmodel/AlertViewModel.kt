@@ -55,13 +55,18 @@ data class AlertUiState(
     val assetPendingDelete: CryptoAsset? = null,
     val userMessage: String? = null,
     val soundNotificationTrigger: Long? = null,
-    val syncStatus: BackendSyncStatus = BackendSyncStatus.SYNCED
+    val syncStatus: BackendSyncStatus = BackendSyncStatus.SYNCED,
+    val priceHistory: Map<String, List<Double>> = emptyMap()
 ) {
     val quote: PriceQuote?
         get() = marketDataState.currentQuoteOrNull ?: allQuotes[selectedAsset.symbol]
 
     fun getQuoteForAsset(symbol: String): PriceQuote? {
         return allQuotes[symbol]
+    }
+
+    fun getPriceHistoryForAsset(symbol: String): List<Double> {
+        return priceHistory[symbol].orEmpty()
     }
 
     val stockAssets: List<CryptoAsset>
@@ -157,7 +162,8 @@ class AlertViewModel(
         _editingAlert,
         _assetPendingDelete,
         _soundNotificationTrigger,
-        _syncStatusFlow
+        _syncStatusFlow,
+        priceRepository.observePriceHistory()
     ) { args: Array<Any?> ->
         val tab = args[0] as AppTab
         val asset = args[1] as CryptoAsset
@@ -176,6 +182,8 @@ class AlertViewModel(
         val pendingDel = args[11] as? CryptoAsset
         val soundTrigger = args[12] as? Long
         val syncStatus = (args[13] as? BackendSyncStatus) ?: BackendSyncStatus.SYNCED
+        @Suppress("UNCHECKED_CAST")
+        val historyMap = (args[14] as? Map<String, List<Double>>) ?: emptyMap()
 
         val selected = if (selectedId != null) {
             alerts.find { it.id == selectedId }
@@ -203,7 +211,8 @@ class AlertViewModel(
             assetPendingDelete = pendingDel,
             userMessage = _userMessage.value,
             soundNotificationTrigger = soundTrigger,
-            syncStatus = syncStatus
+            syncStatus = syncStatus,
+            priceHistory = historyMap
         )
     }.stateIn(
         scope = viewModelScope,

@@ -289,4 +289,30 @@ class ExampleRobolectricTest {
       assertTrue("Missing seeded watchlist asset $symbol", assets.any { it.symbol == symbol })
     }
   }
+
+  @Test
+  fun `verify removing seeded asset and alerts sticks across relaunch due to once-only seeding flag`() = runBlocking {
+    val context = ApplicationProvider.getApplicationContext<Context>()
+    com.example.data.LocalPersistence.init(context)
+
+    val alertRepo1 = com.example.data.BackendAlertRepository()
+    val priceRepo1 = com.example.data.BinancePriceRepository()
+
+    // Confirm DELL was seeded on first v1.2 launch
+    assertTrue(alertRepo1.observeAlerts().first().any { it.asset == "DELL" })
+    assertTrue(priceRepo1.getSupportedAssets().any { it.symbol == "DELL" })
+    assertTrue(com.example.data.LocalPersistence.hasSeededV12Alerts())
+    assertTrue(com.example.data.LocalPersistence.hasSeededV12Assets())
+
+    // Simulate user tapping "Remover ação" -> "Confirmar" on DELL
+    priceRepo1.removeAsset("DELL")
+    alertRepo1.deleteAlertsForAsset("DELL")
+
+    // Simulate app relaunch (new repository instances)
+    val alertRepo2 = com.example.data.BackendAlertRepository()
+    val priceRepo2 = com.example.data.BinancePriceRepository()
+
+    assertFalse(alertRepo2.observeAlerts().first().any { it.asset == "DELL" })
+    assertFalse(priceRepo2.getSupportedAssets().any { it.symbol == "DELL" })
+  }
 }

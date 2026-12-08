@@ -55,10 +55,14 @@ class ResilientMarketDataProvider(
     private val _allQuotes = MutableStateFlow<Map<String, PriceQuote>>(emptyMap())
     override fun observeAllQuotes(): Flow<Map<String, PriceQuote>> = _allQuotes.asStateFlow()
 
+    private val _priceHistory = MutableStateFlow<Map<String, List<Double>>>(emptyMap())
+    override fun observePriceHistory(): Flow<Map<String, List<Double>>> = _priceHistory.asStateFlow()
+
     private val _marketDataState = MutableStateFlow<MarketDataState>(MarketDataState.Loading)
 
     private var currentAsset: CryptoAsset? = null
     private val cachedPrices = mutableMapOf<String, PriceQuote>()
+    private val priceHistoryCache = mutableMapOf<String, List<Double>>()
     private var allKnownAssets: List<CryptoAsset> = CryptoAsset.DEFAULT_ASSETS
     private var multiAssetPollingJob: Job? = null
 
@@ -222,7 +226,7 @@ class ResilientMarketDataProvider(
 
     private fun tryYahooFinanceRest(asset: CryptoAsset, ticker: String): Boolean {
         return try {
-            val url = "https://query1.finance.yahoo.com/v8/finance/chart/$ticker?interval=1d&range=1d"
+            val url = "https://query1.finance.yahoo.com/v8/finance/chart/$ticker?interval=15m&range=1d"
             val request = Request.Builder()
                 .url(url)
                 .header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
@@ -243,6 +247,31 @@ class ResilientMarketDataProvider(
                     val volume = meta.optDouble("regularMarketVolume", 0.0)
                     val change = regularMarketPrice - previousClose
                     val changePct = if (previousClose > 0) (change / previousClose) * 100 else 0.0
+
+                    // Extract real intraday close history points returned by Yahoo Finance (if any)
+                    try {
+                        val indicators = result.optJSONObject("indicators")
+                        val quoteArr = indicators?.optJSONArray("quote")
+                        val closeArr = quoteArr?.optJSONObject(0)?.optJSONArray("close")
+                        if (closeArr != null && closeArr.length() >= 2) {
+                            val points = ArrayList<Double>(closeArr.length())
+                            for (i in 0 until closeArr.length()) {
+                                if (!closeArr.isNull(i)) {
+                                    val priceVal = closeArr.optDouble(i, Double.NaN)
+                                    if (!priceVal.isNaN() && priceVal > 0.0) {
+                                        points.add(priceVal)
+                                    }
+                                }
+                            }
+                            if (points.size >= 2) {
+                                synchronized(priceHistoryCache) {
+                                    priceHistoryCache[asset.symbol] = points.takeLast(60)
+                                    _priceHistory.value = priceHistoryCache.toMap()
+                                }
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
 
                     if (regularMarketPrice > 0) {
                         val exchangeName = meta.optString("exchangeName", "TradingView")
@@ -571,6 +600,15 @@ class ResilientMarketDataProvider(
     private fun publishQuote(asset: CryptoAsset, quote: PriceQuote) {
         cachedPrices[asset.symbol] = quote
         _allQuotes.value = cachedPrices.toMap()
+        if (quote.currentPrice > 0.0) {
+            synchronized(priceHistoryCache) {
+                val existing = priceHistoryCache[asset.symbol].orEmpty()
+                if (existing.lastOrNull() != quote.currentPrice) {
+                    priceHistoryCache[asset.symbol] = (existing + quote.currentPrice).takeLast(60)
+                    _priceHistory.value = priceHistoryCache.toMap()
+                }
+            }
+        }
         if (currentAsset?.symbol == asset.symbol) {
             _marketDataState.value = MarketDataState.Success(quote)
         }

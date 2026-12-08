@@ -186,12 +186,24 @@ class BackendAlertRepository(
     }
 
     private val _alerts = MutableStateFlow<List<PriceAlert>>(
-        mergePreconfiguredAlerts(LocalPersistence.loadAlerts() ?: initialAlerts)
+        run {
+            val baseAlerts = LocalPersistence.loadAlerts() ?: initialAlerts
+            if (!LocalPersistence.hasSeededV12Alerts()) {
+                mergePreconfiguredAlerts(baseAlerts)
+            } else {
+                baseAlerts
+            }
+        }
     )
     private val _syncStatus = MutableStateFlow(BackendSyncStatus.SYNCING)
 
     init {
-        LocalPersistence.saveAlerts(_alerts.value)
+        if (LocalPersistence.isInitialized()) {
+            LocalPersistence.saveAlerts(_alerts.value)
+            if (!LocalPersistence.hasSeededV12Alerts()) {
+                LocalPersistence.markV12AlertsSeeded()
+            }
+        }
         syncWithBackend()
         scope.launch { _alerts.collect { LocalPersistence.saveAlerts(it) } }
     }

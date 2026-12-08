@@ -53,4 +53,9 @@ interface PriceRepository {
      * Restores the watchlist assets from backup.
      */
     fun restoreAssets(assets: List<CryptoAsset>)
+
+    /**
+     * Observes real observed price history per asset symbol.
+     */
+    fun observePriceHistory(): Flow<Map<String, List<Double>>> = kotlinx.coroutines.flow.flowOf(emptyMap())
 }
