@@ -27,6 +27,7 @@ import com.example.ui.screens.AlertDetailsScreen
 import com.example.ui.screens.CreateAlertScreen
 import com.example.ui.screens.MainAlertsScreen
 import com.example.ui.theme.CryptoAlertTheme
+import com.example.util.AlertNotificationHelper
 import com.example.util.SoundNotifier
 import com.example.viewmodel.AlertViewModel
 import com.example.viewmodel.AppTab
@@ -80,7 +81,9 @@ class MainActivity : ComponentActivity() {
             val launcher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
             ) { isGranted ->
-                if (isGranted) {
+                if (!isGranted) {
+                viewModel.setUserMessage("Permissão de notificações negada. Os alertas continuam aparecendo no app e com som, mas para receber o pop-up, ative as notificações em Configurações > Apps > LK Stocks > Notificações.")
+            } else {
                     (application as? LkStocksApplication)?.initializeAndSyncFcmToken()
                 }
             }
@@ -88,7 +91,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 val permission = Manifest.permission.POST_NOTIFICATIONS
                 if (ContextCompat.checkSelfPermission(context, permission) != PackageManager.PERMISSION_GRANTED) {
-                    launcher.launch(permission)
+                    viewModel.setUserMessage("Ative as notificações para receber um pop-up quando um alerta de preço for acionado."); launcher.launch(permission)
                 }
             }
         }
@@ -106,7 +109,7 @@ fun LKStocksApp(
     // Trigger noise notification whenever an alert is triggered
     LaunchedEffect(uiState.soundNotificationTrigger) {
         if (uiState.soundNotificationTrigger != null) {
-            SoundNotifier.playAlertSound(context)
+            SoundNotifier.playAlertSound(context); AlertNotificationHelper.postTriggeredAlertNotification(context, { viewModel.uiState.value }, uiState.soundNotificationTrigger ?: 0L)
         }
     }
 

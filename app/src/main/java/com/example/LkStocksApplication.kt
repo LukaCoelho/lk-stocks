@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 class LkStocksApplication : Application() {
 
     companion object {
-        const val CHANNEL_ID = "lk_stocks_price_alerts_v3"
+                const val CHANNEL_ID = "lk_stocks_price_alerts_v4"
         const val CHANNEL_NAME = "LK Stocks Price Alerts"
         private const val TAG = "LkStocksApp"
     }
@@ -43,6 +43,7 @@ class LkStocksApplication : Application() {
             try {
                 notificationManager.deleteNotificationChannel("lk_stocks_price_alerts_v1")
                 notificationManager.deleteNotificationChannel("lk_stocks_price_alerts_v2")
+            notificationManager.deleteNotificationChannel("lk_stocks_price_alerts_v3")
             } catch (e: Exception) {
                 Log.d(TAG, "Legacy channel cleanup: ${e.message}")
             }
