@@ -1,0 +1,6 @@
+{
+  "name": "LK Stocks",
+  "description": "Stock and cryptocurrency asset monitoring and price alert management with TradingView market feeds.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
