@@ -191,7 +191,7 @@ fun LKStocksApp(
 
     // Global Edit WAITING Alert Dialog (Accessible from MainAlertsScreen and AlertDetailsScreen)
     uiState.editingAlert?.let { alertToEdit ->
-        val currentPrice = uiState.getQuoteForAsset(alertToEdit.asset)?.currentPrice
+        val currentPrice = uiState.allQuotes[alertToEdit.asset]?.currentPrice
             ?: if (alertToEdit.asset == uiState.selectedAsset.symbol) uiState.quote?.currentPrice else null
 
         EditAlertDialog(

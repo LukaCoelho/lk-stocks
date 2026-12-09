@@ -430,6 +430,10 @@ class AlertViewModel(
         }
     }
 
+    fun setUserMessage(message: String) {
+        _userMessage.value = message
+    }
+
     fun clearUserMessage() {
         _userMessage.value = null
     }

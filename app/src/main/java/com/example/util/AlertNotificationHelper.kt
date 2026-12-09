@@ -14,6 +14,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.LkStocksApplication
 import com.example.MainActivity
+import com.example.R
 import com.example.model.PriceAlert
 import com.example.viewmodel.AlertUiState
 import kotlinx.coroutines.delay
@@ -60,7 +61,7 @@ object AlertNotificationHelper {
             .filter { (it.triggeredAt ?: 0L) >= triggerTime - 60_000L }
             .maxByOrNull { it.triggeredAt ?: 0L }
             ?: return false
-        val currentPrice = uiState.getQuoteForAsset(triggeredAlert.asset)?.currentPrice
+        val currentPrice = uiState.allQuotes[triggeredAlert.asset]?.currentPrice
             ?: triggeredAlert.triggeredPrice
         showTriggeredAlertNotification(context, triggeredAlert, currentPrice)
         return true

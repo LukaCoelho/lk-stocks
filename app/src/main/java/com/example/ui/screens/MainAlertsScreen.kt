@@ -157,7 +157,7 @@ fun MainAlertsScreen(
         uiState.supportedAssets.firstOrNull { it.symbol.equals(symbol, ignoreCase = true) }
     }
     if (detailAsset != null) {
-        val detailQuote = uiState.getQuoteForAsset(detailAsset.symbol)
+        val detailQuote = uiState.allQuotes[detailAsset.symbol]
             ?: if (detailAsset.symbol == uiState.selectedAsset.symbol) uiState.quote else null
         val detailHistory = uiState.getPriceHistoryForAsset(detailAsset.symbol)
         val detailAlerts = uiState.alerts.filter {
@@ -558,7 +558,7 @@ private fun StocksTabContent(
                 key = { it.symbol }
             ) { asset ->
                 val isSelected = asset.symbol == selectedStock.symbol
-                val assetQuote = if (isSelected) uiState.quote else uiState.getQuoteForAsset(asset.symbol)
+                val assetQuote = if (isSelected) uiState.quote else uiState.allQuotes[asset.symbol]
                 val alertsCount = uiState.getAlertsCountForAsset(asset.symbol)
 
                 MyAssetCard(
@@ -737,7 +737,7 @@ private fun CryptoTabContent(
                 key = { it.symbol }
             ) { asset ->
                 val isSelected = asset.symbol == selectedCrypto.symbol
-                val assetQuote = if (isSelected) uiState.quote else uiState.getQuoteForAsset(asset.symbol)
+                val assetQuote = if (isSelected) uiState.quote else uiState.allQuotes[asset.symbol]
                 val alertsCount = uiState.getAlertsCountForAsset(asset.symbol)
 
                 MyAssetCard(
