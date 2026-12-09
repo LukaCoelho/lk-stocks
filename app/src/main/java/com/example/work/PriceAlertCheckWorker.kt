@@ -60,7 +60,7 @@ class PriceAlertCheckWorker(
 
             val assets = LocalPersistence.loadAssets()
                 ?.takeIf { it.isNotEmpty() }
-                ?: CryptoAsset.getDefaultAssets()
+                ?: CryptoAsset.DEFAULT_ASSETS
             if (assets.isEmpty()) return Result.success()
 
             // Same price source the app uses. Only the one-shot
