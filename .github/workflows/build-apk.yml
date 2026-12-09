@@ -61,8 +61,10 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
+      
+      # KSP fails under the configuration cache on this runner, so build without it
       - name: Build Debug APK
-        run: gradle assembleDebug
+        run: gradle assembleDebug --no-configuration-cache
 
       - name: Create GitHub Release v1.4
         uses: softprops/action-gh-release@v2
