@@ -11,6 +11,7 @@ import android.util.Log
 import com.example.data.BackendAlertRepository
 import com.example.data.LocalPersistence
 import com.example.data.provider.RepositoryProvider
+import com.example.work.PriceAlertCheckWorker
 import com.google.firebase.messaging.FirebaseMessaging
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,8 @@ class LkStocksApplication : Application() {
         super.onCreate()
         LocalPersistence.init(this)
         createNotificationChannel()
+        // Background price-alert check every 15 minutes (WorkManager minimum).
+        PriceAlertCheckWorker.schedule(this)
         initializeAndSyncFcmToken()
     }
 
