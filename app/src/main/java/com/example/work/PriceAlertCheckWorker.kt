@@ -92,6 +92,8 @@ class PriceAlertCheckWorker(
                 val index = updated.indexOfFirst { it.id == alert.id }
                 if (index >= 0) updated[index] = triggered
                 changed = true
+                
+                // v1.5: so marca notificationShown se o pop-up saiu
                 val posted = AlertNotificationHelper.showTriggeredAlertNotification(
                     applicationContext, triggered, currentPrice
                 )
