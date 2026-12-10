@@ -66,11 +66,11 @@ jobs:
       - name: Build Debug APK
         run: gradle assembleDebug --no-configuration-cache --stacktrace
 
-      - name: Create GitHub Release v1.5
+      - name: Create GitHub Release v1.6
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.5
-          name: v1.5
+          tag_name: v1.6 # release v1.6
+          name: v1.6
           files: app/build/outputs/apk/debug/app-debug.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
