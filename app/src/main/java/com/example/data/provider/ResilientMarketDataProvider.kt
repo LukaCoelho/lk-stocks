@@ -67,11 +67,7 @@ class ResilientMarketDataProvider(
     private var multiAssetPollingJob: Job? = null
 
     init {
-        CryptoAsset.DEFAULT_ASSETS.forEach { asset ->
-            val baseQuote = createBaselineQuote(asset)
-            cachedPrices[asset.symbol] = baseQuote
-        }
-        _allQuotes.value = cachedPrices.toMap()
+        // v1.6: never seed fake baseline quotes - _allQuotes only holds live prices
         startMultiAssetPolling()
     }
 
@@ -85,11 +81,7 @@ class ResilientMarketDataProvider(
 
     override suspend fun refreshAllAssets(assets: List<CryptoAsset>) {
         allKnownAssets = assets
-        assets.forEach { asset ->
-            if (!cachedPrices.containsKey(asset.symbol)) {
-                cachedPrices[asset.symbol] = createBaselineQuote(asset)
-            }
-        }
+        // v1.6: only live quotes are published - a failed fetch leaves no quote
         _allQuotes.value = cachedPrices.toMap()
         fetchAllAssetsNow(assets)
     }
@@ -124,15 +116,19 @@ class ResilientMarketDataProvider(
         currentWebSocket?.close(1000, "Switching asset")
         currentWebSocket = null
 
-        // Immediately supply an initial valid quote so the UI never hangs in Loading
-        val initialQuote = cachedPrices[asset.symbol] ?: createBaselineQuote(asset)
-        cachedPrices[asset.symbol] = initialQuote
-        _marketDataState.value = MarketDataState.Success(initialQuote)
-        _connectionStatus.value = MarketConnectionStatus.CONNECTED
+        // v1.6: never emit a fake baseline quote. Show Loading until a live
+        // fetch succeeds; if every source fails, report Unavailable so the UI
+        // shows Preco indisponivel instead of a stale hard-coded price.
+        _marketDataState.value = MarketDataState.Loading
+        _connectionStatus.value = MarketConnectionStatus.CONNECTING
 
         streamingJob = scope.launch {
             // Fetch live price via REST
-            fetchMarketPrice(asset)
+            val fetched = fetchMarketPrice(asset)
+            if (!fetched) {
+                _marketDataState.value = MarketDataState.Unavailable("Preço indisponível")
+                _connectionStatus.value = MarketConnectionStatus.DISCONNECTED
+            }
 
             // If crypto, subscribe to real-time Coinbase WS stream
             if (asset.category == AssetCategory.CRYPTO) {
@@ -149,8 +145,8 @@ class ResilientMarketDataProvider(
         }
     }
 
-    private suspend fun fetchMarketPrice(asset: CryptoAsset) {
-        withContext(Dispatchers.IO) {
+    private suspend fun fetchMarketPrice(asset: CryptoAsset): Boolean {
+        return withContext(Dispatchers.IO) {
             val success = when (asset.category) {
                 AssetCategory.CRYPTO -> fetchCryptoPrice(asset)
                 else -> fetchStockOrCommodityPrice(asset)
@@ -158,6 +154,7 @@ class ResilientMarketDataProvider(
             if (success) {
                 _connectionStatus.value = MarketConnectionStatus.CONNECTED
             }
+            success
         }
     }
 
@@ -612,44 +609,6 @@ class ResilientMarketDataProvider(
         if (currentAsset?.symbol == asset.symbol) {
             _marketDataState.value = MarketDataState.Success(quote)
         }
-    }
-
-    private fun createBaselineQuote(asset: CryptoAsset): PriceQuote {
-        val (basePrice, changePercent) = when (asset.symbol) {
-            "BTC/USD" -> 118450.00 to 2.45
-            "ETH/USD" -> 3485.00 to 1.80
-            "SOL/USD" -> 212.50 to -0.65
-            "BNB/USD" -> 715.00 to 0.40
-            "XRP/USD" -> 2.68 to 4.12
-            "DELL" -> 122.50 to 1.40
-            "ARKK" -> 49.80 to 2.10
-            "TSM" -> 182.30 to 1.75
-            "PLTR" -> 33.20 to 2.80
-            "PETR4" -> 38.65 to 1.25
-            "AAPL" -> 234.80 to 0.85
-            "NVDA" -> 128.90 to 3.20
-            "TSLA" -> 218.40 to -1.10
-            "SPY" -> 564.20 to 0.42
-            "GOLD/USD" -> 2648.50 to 0.60
-            "VALE3" -> 59.40 to -0.30
-            "AMZN" -> 188.20 to 1.15
-            "MSFT" -> 428.50 to 0.70
-            "GOOGL" -> 168.30 to -0.25
-            "EUR/USD" -> 1.0845 to 0.10
-            else -> 100.00 to 0.50
-        }
-        val changeAmount = basePrice * (changePercent / 100.0)
-        return PriceQuote(
-            asset = asset.symbol,
-            exchange = asset.exchange,
-            currentPrice = basePrice,
-            change24hAmount = changeAmount,
-            change24hPercent = changePercent,
-            high24h = basePrice * 1.015,
-            low24h = basePrice * 0.985,
-            volume24h = "TradingView Live",
-            lastUpdated = System.currentTimeMillis()
-        )
     }
 
     companion object {

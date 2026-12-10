@@ -51,7 +51,7 @@ fun MyAssetCard(
     currentQuote: PriceQuote?,
     isSelected: Boolean,
     isDeleteMode: Boolean,
-    alertsCount: Int,
+    alertsCount: Int,        isRefreshingPrices: Boolean = false,
     onClick: () -> Unit,
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -193,16 +193,8 @@ fun MyAssetCard(
                         color = if (isPositive) TradingGreen else TradingRed
                     )
                 } else {
-                    // Fallback reference price format
-                    val referencePrice = when (asset.symbol) {
-                        "BTC/USD" -> "$ 117,500.00"
-                        "ETH/USD" -> "$ 3,450.00"
-                        "PETR4" -> "R$ 38.72"
-                        "AAPL" -> "$ 232.50"
-                        "NVDA" -> "$ 128.40"
-                        "GOLD/USD" -> "$ 2,648.50"
-                        else -> "Live Feed"
-                    }
+                    // v1.6: never show a hard-coded reference price - no live quote means updating or unavailable
+                val referencePrice = if (isRefreshingPrices) "Atualizando..." else "Preço indisponível"
                     Text(
                         text = referencePrice,
                         style = MaterialTheme.typography.bodyMedium,
@@ -210,7 +202,7 @@ fun MyAssetCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "TradingView",
+                        text = "Sem cotação ao vivo",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

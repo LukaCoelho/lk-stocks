@@ -19,10 +19,12 @@ import com.example.model.PriceAlert
 import com.example.model.PriceQuote
 import com.example.util.Formatters
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
@@ -56,7 +58,9 @@ data class AlertUiState(
     val userMessage: String? = null,
     val soundNotificationTrigger: Long? = null,
     val syncStatus: BackendSyncStatus = BackendSyncStatus.SYNCED,
-    val priceHistory: Map<String, List<Double>> = emptyMap()
+    val priceHistory: Map<String, List<Double>> = emptyMap(),
+    val isRefreshingPrices: Boolean = false,
+    val lastPriceUpdateMillis: Long? = null
 ) {
     val quote: PriceQuote?
         get() = marketDataState.currentQuoteOrNull ?: allQuotes[selectedAsset.symbol]
@@ -106,6 +110,8 @@ class AlertViewModel(
 
     private val _selectedTab = MutableStateFlow(AppTab.STOCKS)
     private val _selectedAsset = MutableStateFlow(CryptoAsset.PETR4)
+    // v1.6: true while a foreground price refresh is running (drives "Atualizando..." in the list)
+    private val _isRefreshingPrices = MutableStateFlow(false)
     private val _isDeleteMode = MutableStateFlow(false)
     private val _currentScreen = MutableStateFlow<CurrentScreen>(CurrentScreen.Dashboard)
     private val _selectedAlertId = MutableStateFlow<String?>(null)
@@ -127,7 +133,13 @@ class AlertViewModel(
         // Synchronize alerts on startup and start quote polling for all watchlist assets
         refreshAlerts()
         viewModelScope.launch {
-            priceRepository.refreshAllAssets(priceRepository.getSupportedAssets())
+            refreshPrices()
+        }
+        viewModelScope.launch {
+            while (true) {
+                delay(45_000)
+                refreshPrices()
+            }
         }
 
         // Collect live market data across all quotes and evaluate alerts
@@ -163,7 +175,7 @@ class AlertViewModel(
         _assetPendingDelete,
         _soundNotificationTrigger,
         _syncStatusFlow,
-        priceRepository.observePriceHistory()
+        priceRepository.observePriceHistory(),        _isRefreshingPrices
     ) { args: Array<Any?> ->
         val tab = args[0] as AppTab
         val asset = args[1] as CryptoAsset
@@ -184,6 +196,7 @@ class AlertViewModel(
         val syncStatus = (args[13] as? BackendSyncStatus) ?: BackendSyncStatus.SYNCED
         @Suppress("UNCHECKED_CAST")
         val historyMap = (args[14] as? Map<String, List<Double>>) ?: emptyMap()
+        val isRefreshing = args[15] as Boolean
 
         val selected = if (selectedId != null) {
             alerts.find { it.id == selectedId }
@@ -212,7 +225,9 @@ class AlertViewModel(
             userMessage = _userMessage.value,
             soundNotificationTrigger = soundTrigger,
             syncStatus = syncStatus,
-            priceHistory = historyMap
+            priceHistory = historyMap,
+            isRefreshingPrices = isRefreshing,
+            lastPriceUpdateMillis = quotesMap.values.maxOfOrNull { it.lastUpdated }
         )
     }.stateIn(
         scope = viewModelScope,
@@ -222,6 +237,18 @@ class AlertViewModel(
 
     fun refreshAlerts() {
         (alertRepository as? BackendAlertRepository)?.syncWithBackend()
+    }
+
+    fun refreshPrices() {
+        if (_isRefreshingPrices.value) return
+        viewModelScope.launch {
+            _isRefreshingPrices.value = true
+            try {
+                priceRepository.refreshAllAssets(priceRepository.getSupportedAssets())
+            } finally {
+                _isRefreshingPrices.value = false
+            }
+        }
     }
 
     fun selectTab(tab: AppTab) {

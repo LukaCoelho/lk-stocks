@@ -430,6 +430,7 @@ private fun StocksTabContent(
     onPromptDeleteAsset: (CryptoAsset) -> Unit
 ) {
     val stockAssets = uiState.stockAssets
+val priceStatusText = if (uiState.isRefreshingPrices) "Atualizando preços..." else uiState.lastPriceUpdateMillis?.let { millis -> "Preços atualizados às " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(millis)) } ?: "Preços indisponíveis" // v1.6: header status
     val selectedStock = if (uiState.selectedAsset.category != AssetCategory.CRYPTO) {
         uiState.selectedAsset
     } else {
@@ -472,7 +473,7 @@ private fun StocksTabContent(
                         letterSpacing = 0.5.sp
                     )
                     Text(
-                        text = "${stockAssets.size} monitored stocks",
+                        text = "${stockAssets.size} monitored stocks  •  " + priceStatusText,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -587,7 +588,7 @@ private fun StocksTabContent(
                     currentQuote = assetQuote,
                     isSelected = isSelected,
                     isDeleteMode = uiState.isDeleteMode,
-                    alertsCount = alertsCount,
+                    alertsCount = alertsCount,            isRefreshingPrices = uiState.isRefreshingPrices,
                     onClick = { onSelectAsset(asset) },
                     onDeleteClick = { onPromptDeleteAsset(asset) }
                 )
@@ -609,6 +610,7 @@ private fun CryptoTabContent(
     onPromptDeleteAsset: (CryptoAsset) -> Unit
 ) {
     val cryptoAssets = uiState.cryptoAssets
+val priceStatusText = if (uiState.isRefreshingPrices) "Atualizando preços..." else uiState.lastPriceUpdateMillis?.let { millis -> "Preços atualizados às " + SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(millis)) } ?: "Preços indisponíveis" // v1.6: header status
     val selectedCrypto = if (uiState.selectedAsset.category == AssetCategory.CRYPTO) {
         uiState.selectedAsset
     } else {
@@ -651,7 +653,7 @@ private fun CryptoTabContent(
                         letterSpacing = 0.5.sp
                     )
                     Text(
-                        text = "${cryptoAssets.size} monitored crypto assets",
+                        text = "${cryptoAssets.size} monitored crypto assets  •  " + priceStatusText,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -766,7 +768,7 @@ private fun CryptoTabContent(
                     currentQuote = assetQuote,
                     isSelected = isSelected,
                     isDeleteMode = uiState.isDeleteMode,
-                    alertsCount = alertsCount,
+                    alertsCount = alertsCount,            isRefreshingPrices = uiState.isRefreshingPrices,
                     onClick = { onSelectAsset(asset) },
                     onDeleteClick = { onPromptDeleteAsset(asset) }
                 )
