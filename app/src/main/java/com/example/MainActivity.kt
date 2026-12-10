@@ -107,6 +107,7 @@ private fun openNotificationSettings(context: Context) {
     val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
     intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
     runCatching { context.startActivity(intent) }.onFailure { openBatterySettings(context) }
+}
 
 
 // v1.5: abre os detalhes da app (Bateria > Sem restricoes)
