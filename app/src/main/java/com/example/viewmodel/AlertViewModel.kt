@@ -398,6 +398,11 @@ class AlertViewModel(
     fun triggerTestAlertSound() {
         _soundNotificationTrigger.value = System.currentTimeMillis()
     }
+    fun markAlertNotificationShown(alert: PriceAlert) {
+        if (!alert.notificationShown) {
+            viewModelScope.launch { alertRepository.updateAlert(alert.copy(notificationShown = true)) }
+        }
+    }
 
     fun handleNotificationIntent(alertId: String?, assetId: String?) {
         if (!alertId.isNullOrEmpty()) {

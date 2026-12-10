@@ -43,6 +43,9 @@ class PriceAlertCheckWorker(
     override suspend fun doWork(): Result {
         return try {
             LocalPersistence.init(applicationContext)
+            // v1.5: regista a hora da verificacao em segundo plano
+            applicationContext.getSharedPreferences("lk_stocks_background_check", Context.MODE_PRIVATE)
+            .edit().putLong("last_check_millis", System.currentTimeMillis()).apply()
 
             // If notifications are disabled, mark nothing as triggered:
             // the alert must stay WAITING so it is still visible when the
@@ -89,9 +92,10 @@ class PriceAlertCheckWorker(
                 val index = updated.indexOfFirst { it.id == alert.id }
                 if (index >= 0) updated[index] = triggered
                 changed = true
-                AlertNotificationHelper.showTriggeredAlertNotification(
+                val posted = AlertNotificationHelper.showTriggeredAlertNotification(
                     applicationContext, triggered, currentPrice
                 )
+                if (posted && index >= 0) updated[index] = triggered.copy(notificationShown = true)
             }
             if (changed) LocalPersistence.saveAlerts(updated)
             Result.success()

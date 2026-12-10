@@ -16,6 +16,8 @@ import com.example.LkStocksApplication
 import com.example.MainActivity
 import com.example.R
 import com.example.model.PriceAlert
+import com.example.model.AlertCondition
+import com.example.model.AlertStatus
 import com.example.viewmodel.AlertUiState
 import kotlinx.coroutines.delay
 
@@ -30,6 +32,8 @@ import kotlinx.coroutines.delay
  * the old v3 channel.
  */
 object AlertNotificationHelper {
+    // v1.5: ids ja notificados nesta sessao, para nao duplicar o pop-up
+    private val postedAlertIds = mutableSetOf<String>()
 
     private const val TAG = "AlertNotification"
 
@@ -55,23 +59,56 @@ object AlertNotificationHelper {
     private fun postOnce(
         context: Context,
         uiState: AlertUiState,
-        triggerTime: Long
+        triggerTime: Long,
+        onPosted: (PriceAlert) -> Unit = {}
     ): Boolean {
         val triggeredAlert = uiState.triggeredAlerts
-            .filter { (it.triggeredAt ?: 0L) >= triggerTime - 60_000L }
+            .filter { (it.triggeredAt ?: 0L) >= triggerTime - 24L * 60L * 60L * 1000L && !it.notificationShown }
             .maxByOrNull { it.triggeredAt ?: 0L }
             ?: return false
+            if (postedAlertIds.contains(triggeredAlert.id)) return false
         val currentPrice = uiState.allQuotes[triggeredAlert.asset]?.currentPrice
             ?: triggeredAlert.triggeredPrice
-        showTriggeredAlertNotification(context, triggeredAlert, currentPrice)
+        if (!showTriggeredAlertNotification(context, triggeredAlert, currentPrice)) return false
+        postedAlertIds.add(triggeredAlert.id)
+        onPosted(triggeredAlert)
         return true
     }
+    fun postUnnotifiedTriggeredAlerts(context: Context, stateProvider: () -> AlertUiState, onNotified: (PriceAlert) -> Unit): Boolean {
+        return postOnce(context, stateProvider(), System.currentTimeMillis(), onNotified)
+    }
+    fun hasNotificationPermission(context: Context): Boolean {
 
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return true
+        return ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    }
+    fun postTestNotification(context: Context): Boolean {
+
+
+
+if (!hasNotificationPermission(context)) {
+
+    Log.w(TAG, "POST_NOTIFICATIONS not granted, cannot post test notification")
+
+
+return false
+    }
+    val testAlert = PriceAlert(
+        asset = "DELL",
+        targetPrice = 300.0,
+        condition = AlertCondition.GREATER_OR_EQUAL,
+        status = AlertStatus.TRIGGERED,
+        triggeredAt = System.currentTimeMillis(),
+        triggeredPrice = 300.0
+    )
+return showTriggeredAlertNotification(context, testAlert, 300.0, "Teste - DELL atingiu US$ 300,00 (alvo: US$ 300,00)")
+    }
     fun showTriggeredAlertNotification(
         context: Context,
         alert: PriceAlert,
-        currentPrice: Double?
-    ) {
+        currentPrice: Double?,
+        contentTextOverride: String? = null
+    ): Boolean {
         // Android 13+: without POST_NOTIFICATIONS the system silently
         // drops the notification. The in-app alert and sound still work.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -81,13 +118,13 @@ object AlertNotificationHelper {
             ) != PackageManager.PERMISSION_GRANTED
         ) {
             Log.w(TAG, "POST_NOTIFICATIONS not granted, skipping system notification for " + alert.asset)
-            return
+            return false
         }
 
         val price = currentPrice ?: alert.triggeredPrice ?: alert.targetPrice
         val targetText = Formatters.formatCurrency(alert.targetPrice)
         val currentText = Formatters.formatCurrency(price)
-        val contentText = alert.asset + " " + alert.condition.symbol + " " + targetText + " \u2014 pre\u00e7o atual " + currentText
+        val contentText = contentTextOverride ?: alert.asset + " " + alert.condition.symbol + " " + targetText + " \u2014 pre\u00e7o atual " + currentText
 
         val intent = Intent(context, MainActivity::class.java).apply {
             putExtra("alertId", alert.id)
@@ -114,12 +151,12 @@ object AlertNotificationHelper {
             .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(pendingIntent)
-            .setFullScreenIntent(pendingIntent, true)
             .build()
 
         val notificationManager =
             context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(alert.id.hashCode(), notification)
         Log.d(TAG, "System notification posted for " + alert.asset + ": " + contentText)
+        return true
     }
 }

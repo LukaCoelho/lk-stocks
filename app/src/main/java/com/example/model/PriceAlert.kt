@@ -16,5 +16,6 @@ data class PriceAlert(
     val createdAt: Long = System.currentTimeMillis(),
     val triggeredAt: Long? = null,
     val triggeredPrice: Double? = null,
-    val note: String = ""
+    val note: String = "",
+    val notificationShown: Boolean = false
 )

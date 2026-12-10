@@ -261,6 +261,7 @@ object LocalPersistence {
             json.put("triggeredPrice", alert.triggeredPrice)
         }
         json.put("note", alert.note)
+        json.put("notificationShown", alert.notificationShown)
         return json
     }
 
@@ -285,7 +286,8 @@ object LocalPersistence {
             createdAt = json.optLong("createdAt", System.currentTimeMillis()),
             triggeredAt = if (json.has("triggeredAt")) json.optLong("triggeredAt") else null,
             triggeredPrice = if (json.has("triggeredPrice")) json.optDouble("triggeredPrice") else null,
-            note = json.optString("note", "")
+            note = json.optString("note", ""),
+            notificationShown = json.optBoolean("notificationShown", false)
         )
     }
 

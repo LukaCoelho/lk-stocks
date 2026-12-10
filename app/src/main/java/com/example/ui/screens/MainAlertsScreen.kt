@@ -1,4 +1,10 @@
 package com.example.ui.screens
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
+import com.example.util.AlertNotificationHelper
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -102,12 +108,22 @@ fun MainAlertsScreen(
     onAlertClick: (String) -> Unit,
     onClearUserMessage: () -> Unit,
     onRestoreBackupClick: () -> Unit = {},
+    onTestNotificationClick: () -> Unit = {},
+    onOpenNotificationSettings: () -> Unit = {},
+    onOpenBatterySettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     var showAddAssetDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
     var detailAssetSymbol by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    var notificationPermissionGranted by remember { mutableStateOf(AlertNotificationHelper.hasNotificationPermission(context)) }
+    var lastCheckMillis by remember { mutableStateOf(0L) }
+    LaunchedEffect(uiState.selectedTab) {
+        notificationPermissionGranted = AlertNotificationHelper.hasNotificationPermission(context)
+        lastCheckMillis = context.getSharedPreferences("lk_stocks_background_check", Context.MODE_PRIVATE).getLong("last_check_millis", 0L)
+    }
 
     LaunchedEffect(uiState.userMessage) {
         uiState.userMessage?.let { message ->
@@ -315,7 +331,12 @@ fun MainAlertsScreen(
                     uiState = uiState,
                     paddingValues = innerPadding,
                     onStartEditingAlert = onStartEditingAlert,
-                    onAlertClick = onAlertClick
+                    onAlertClick = onAlertClick,
+                    onTestNotificationClick = onTestNotificationClick,
+                    notificationPermissionGranted = notificationPermissionGranted,
+                    onOpenNotificationSettings = onOpenNotificationSettings,
+                    onOpenBatterySettings = onOpenBatterySettings,
+                    lastCheckMillis = lastCheckMillis
                 )
             }
         }
@@ -763,8 +784,14 @@ private fun AlertsTabContent(
     uiState: AlertUiState,
     paddingValues: PaddingValues,
     onStartEditingAlert: (PriceAlert) -> Unit,
-    onAlertClick: (String) -> Unit
+    onAlertClick: (String) -> Unit,
+    onTestNotificationClick: () -> Unit = {},
+    notificationPermissionGranted: Boolean = true,
+    onOpenNotificationSettings: () -> Unit = {},
+    onOpenBatterySettings: () -> Unit = {},
+    lastCheckMillis: Long = 0L
 ) {
+    val lastCheckText = if (lastCheckMillis == 0L) "Última verificação em segundo plano: ainda sem verificação" else "Última verificação em segundo plano: " + SimpleDateFormat("dd/MM HH:mm", Locale("pt", "BR")).format(Date(lastCheckMillis))
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -810,7 +837,40 @@ private fun AlertsTabContent(
             }
         }
 
-        // ==========================================
+        
+        // v1.5: teste de notificacao e estado da verificacao em segundo plano
+        item {
+OutlinedButton(onClick = onTestNotificationClick, modifier = Modifier.testTag("test_notification_button")) {
+    Text(text = "Testar notificação")
+}
+        }
+        item {
+            Text(text = lastCheckText, style = MaterialTheme.typography.labelMedium)
+        }
+        if (!notificationPermissionGranted) {
+            item {
+                Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = TradingRed.copy(alpha = 0.12f))) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(text = "As notificações estão desativadas. Ativa as notificações para receberes os alertas de preço.")
+                        Spacer(modifier = Modifier.height(8.dp))
+                        OutlinedButton(onClick = onOpenNotificationSettings) {
+                            Text(text = "Abrir Configurações")
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(text = "A verificação em segundo plano corre a cada 15 minutos. Com a otimização de bateria ligada, o Android e a Samsung pausam-na depois de muito tempo sem abrir a app. Define a bateria como Sem restrições e, na Samsung, mantém o LK Stocks fora das apps em suspensão.")
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(onClick = onOpenBatterySettings) {
+                        Text(text = "Abrir definições de bateria")
+                    }
+                }
+            }
+        }
         // SECTION 1: WAITING ALERTS
         // ==========================================
         item {

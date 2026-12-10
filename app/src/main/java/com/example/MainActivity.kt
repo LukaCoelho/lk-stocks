@@ -2,6 +2,9 @@ package com.example
 
 import android.Manifest
 import android.content.Intent
+import android.content.Context
+import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -98,13 +101,29 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable
-fun LKStocksApp(
+
+// v1.5: abre as definicoes de notificacoes da app
+private fun openNotificationSettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+    intent.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+    runCatching { context.startActivity(intent) }.onFailure { openBatterySettings(context) }
+
+
+// v1.5: abre os detalhes da app (Bateria > Sem restricoes)
+private fun openBatterySettings(context: Context) {
+    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+    intent.data = Uri.parse("package:" + context.packageName)
+    context.startActivity(intent)
+}
+
+@Composable fun LKStocksApp(
     viewModel: AlertViewModel = androidx.lifecycle.viewmodel.compose.viewModel(factory = AlertViewModel.Factory),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val testOkMessage = "Notificação de teste enviada - verifica o pop-up."
+    val testDeniedMessage = "As notificações estão desativadas. Ativa as notificações nas Definições da app."
 
     // Trigger noise notification whenever an alert is triggered
     LaunchedEffect(uiState.soundNotificationTrigger) {
@@ -112,6 +131,10 @@ fun LKStocksApp(
             SoundNotifier.playAlertSound(context); AlertNotificationHelper.postTriggeredAlertNotification(context, { viewModel.uiState.value }, uiState.soundNotificationTrigger ?: 0L)
         }
     }
+    // v1.5: notifica alertas ja TRIGGERED, uma vez por alerta
+    val notifySweep = { AlertNotificationHelper.postUnnotifiedTriggeredAlerts(context, { uiState }, viewModel::markAlertNotificationShown) }
+    LaunchedEffect(uiState.triggeredAlerts) { notifySweep() }
+    LaunchedEffect(uiState.selectedTab) { if (uiState.selectedTab == AppTab.ALERTS) notifySweep() }
 
     BackHandler(enabled = uiState.currentScreen != CurrentScreen.Dashboard || uiState.isDeleteMode || uiState.selectedTab != AppTab.STOCKS) {
         if (uiState.isDeleteMode) {
@@ -144,6 +167,9 @@ fun LKStocksApp(
                 onAlertClick = { id -> viewModel.navigateTo(CurrentScreen.AlertDetails(id)) },
                 onClearUserMessage = { viewModel.clearUserMessage() },
                 onRestoreBackupClick = { viewModel.restoreBackup() },
+                onTestNotificationClick = { viewModel.setUserMessage(if (AlertNotificationHelper.postTestNotification(context)) testOkMessage else testDeniedMessage)},
+                onOpenNotificationSettings = { openNotificationSettings(context) },
+                onOpenBatterySettings = { openBatterySettings(context) },
                 modifier = modifier.fillMaxSize()
             )
         }
