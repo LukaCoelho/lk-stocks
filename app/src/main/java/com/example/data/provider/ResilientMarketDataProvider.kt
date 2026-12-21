@@ -10,6 +10,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -99,13 +102,22 @@ class ResilientMarketDataProvider(
     }
 
     private suspend fun fetchAllAssetsNow(assets: List<CryptoAsset>) {
+        // v1.7: fetch in parallel with a small stagger instead of one-by-one.
+        // fetchMarketPrice publishes each quote to _allQuotes as soon as it
+        // arrives, so every asset updates on screen independently instead of
+        // waiting for the whole sequential sweep to finish.
         withContext(Dispatchers.IO) {
-            assets.forEach { asset ->
-                try {
-                    fetchMarketPrice(asset)
-                } catch (e: Exception) {
-                    Log.w(TAG, "Failed quote refresh for ${asset.symbol}: ${e.message}")
-                }
+            coroutineScope {
+                assets.mapIndexed { index, asset ->
+                    async {
+                        delay(index * 150L)
+                        try {
+                            fetchMarketPrice(asset)
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Failed quote refresh for ${asset.symbol}: ${e.message}")
+                        }
+                    }
+                }.awaitAll()
             }
         }
     }
@@ -595,8 +607,12 @@ class ResilientMarketDataProvider(
     }
 
     private fun publishQuote(asset: CryptoAsset, quote: PriceQuote) {
-        cachedPrices[asset.symbol] = quote
-        _allQuotes.value = cachedPrices.toMap()
+        // v1.7: parallel fetches publish from several coroutines at once;
+        // guard the shared cache so concurrent writes cannot corrupt it.
+        synchronized(cachedPrices) {
+            cachedPrices[asset.symbol] = quote
+            _allQuotes.value = cachedPrices.toMap()
+        }
         if (quote.currentPrice > 0.0) {
             synchronized(priceHistoryCache) {
                 val existing = priceHistoryCache[asset.symbol].orEmpty()
