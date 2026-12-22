@@ -289,6 +289,47 @@ export class MarketDataService extends EventEmitter {
     }
   }
 
+  private async pollBinanceRest(): Promise<void> {
+    // REST fallback for the same crypto pairs the WebSocket streams cover,
+    // so prices keep moving if a socket drops.
+    const cryptoPairs = [
+      { sym: 'BTC/USD', binance: 'BTCUSDT' },
+      { sym: 'ETH/USD', binance: 'ETHUSDT' },
+      { sym: 'SOL/USD', binance: 'SOLUSDT' },
+      { sym: 'XRP/USD', binance: 'XRPUSDT' },
+      { sym: 'DOGE/USD', binance: 'DOGEUSDT' }
+    ];
+    for (const { sym, binance } of cryptoPairs) {
+      try {
+        const url = `https://api.binance.com/api/v3/ticker/24hr?symbol=${binance}`;
+        const res = await fetch(url, {
+          headers: { 'User-Agent': 'LK-Stocks-Backend/1.0' }
+        });
+        if (!res.ok) continue;
+        const json: any = await res.json();
+        const currentPrice = parseFloat(json?.lastPrice || '0');
+        if (!currentPrice) continue;
+        const volume = parseFloat(json?.volume || '0');
+        const quote: PriceQuote = {
+          asset: sym,
+          exchange: 'TradingView',
+          currentPrice,
+          change24hAmount: parseFloat(json?.priceChange || '0'),
+          change24hPercent: parseFloat(json?.priceChangePercent || '0'),
+          high24h: parseFloat(json?.highPrice || (currentPrice * 1.02).toString()),
+          low24h: parseFloat(json?.lowPrice || (currentPrice * 0.98).toString()),
+          volume24h: `${volume.toLocaleString('en-US', { maximumFractionDigits: 0 })} ${sym.split('/')[0]}`,
+          lastUpdated: Date.now()
+        };
+
+        this.latestQuotes.set(sym, quote);
+        this.emit('price', { symbol: sym, price: currentPrice, quote } as MarketPriceUpdate);
+      } catch (e) {
+        // Ignore: the WebSocket stream is the primary source.
+      }
+    }
+  }
+
   private async pollYahooFinance(tickers: Array<{ sym: string; query: string }>): Promise<void> {
     for (const { sym, query } of tickers) {
       await this.fetchYahooQuote(sym, query);
