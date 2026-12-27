@@ -116,7 +116,8 @@ export class FcmService {
 
     if (this.isFirebaseInitialized) {
       try {
-        const response = await (admin.messaging() as any).sendEachForMulticast({
+        const fbAdmin = (admin as any).default || admin;
+        const response = await fbAdmin.messaging().sendEachForMulticast({
           tokens: tokenStrings,
           notification: {
             title,
@@ -153,7 +154,7 @@ export class FcmService {
         console.log(`[FcmService] FCM Multicast response: ${response.successCount} succeeded, ${response.failureCount} failed.`);
 
         // Clean up invalid tokens if any
-        response.responses.forEach((resp, idx) => {
+        response.responses.forEach((resp: any, idx: number) => {
           if (!resp.success && resp.error) {
             const code = resp.error.code;
             if (

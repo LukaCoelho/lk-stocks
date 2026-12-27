@@ -124,6 +124,7 @@ export function createApp(dbPath?: string): AppContext {
     fcmRepo,
     fcmService,
     marketDataService,
-    alertEngine
+    alertEngine,
+    catalogService
   };
 }
